@@ -1,0 +1,95 @@
+name: 'Windows Authenticode Sign'
+description: 'Sign Windows executables and installers with Authenticode using osslsigncode. Works on Linux CI runners (cross-signing).'
+author: 'Daniel Morante'
+
+inputs:
+  pfx_base64:
+    description: 'Base64-encoded PFX (PKCS12) certificate bundle'
+    required: true
+  pfx_password:
+    description: 'Password for the PFX file'
+    required: true
+  files:
+    description: 'Space-separated glob patterns of files to sign (e.g. "build/bin/*.exe installer/*.exe")'
+    required: true
+  name:
+    description: 'Program name embedded in the signature (e.g. "Zetacoin Core")'
+    required: false
+    default: ''
+  url:
+    description: 'URL embedded in the signature (e.g. "https://www.getzetacoin.com")'
+    required: false
+    default: ''
+  timestamp_url:
+    description: 'RFC 3161 timestamp server URL'
+    required: false
+    default: 'http://timestamp.digicert.com'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Install osslsigncode
+      shell: bash
+      run: |
+        if ! command -v osslsigncode >/dev/null 2>&1; then
+          if command -v apt-get >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode
+          elif command -v brew >/dev/null 2>&1; then
+            brew install osslsigncode
+          else
+            echo "::error::Cannot install osslsigncode: no supported package manager found"
+            exit 1
+          fi
+        fi
+
+    - name: Sign files
+      shell: bash
+      run: |
+        # Decode PFX from base64
+        PFXFILE=$(mktemp)
+        echo "${{ inputs.pfx_base64 }}" | base64 -d > "${PFXFILE}"
+
+        # Build osslsigncode args
+        SIGN_ARGS="-pkcs12 ${PFXFILE} -pass ${{ inputs.pfx_password }} -h sha256"
+
+        if [ -n "${{ inputs.name }}" ]; then
+          SIGN_ARGS="${SIGN_ARGS} -n \"${{ inputs.name }}\""
+        fi
+
+        if [ -n "${{ inputs.url }}" ]; then
+          SIGN_ARGS="${SIGN_ARGS} -i \"${{ inputs.url }}\""
+        fi
+
+        if [ -n "${{ inputs.timestamp_url }}" ]; then
+          SIGN_ARGS="${SIGN_ARGS} -ts ${{ inputs.timestamp_url }}"
+        fi
+
+        # Sign each matching file
+        SIGNED=0
+        FAILED=0
+        for pattern in ${{ inputs.files }}; do
+          for file in ${pattern}; do
+            if [ ! -f "${file}" ]; then
+              continue
+            fi
+            echo "Signing: ${file}"
+            OUTFILE="${file}.signed"
+            if eval osslsigncode sign ${SIGN_ARGS} -in "${file}" -out "${OUTFILE}"; then
+              mv "${OUTFILE}" "${file}"
+              SIGNED=$((SIGNED + 1))
+            else
+              echo "::warning::Failed to sign ${file}"
+              rm -f "${OUTFILE}"
+              FAILED=$((FAILED + 1))
+            fi
+          done
+        done
+
+        # Clean up
+        rm -f "${PFXFILE}"
+
+        echo "Signed ${SIGNED} file(s), ${FAILED} failure(s)"
+        if [ ${SIGNED} -eq 0 ] && [ ${FAILED} -gt 0 ]; then
+          echo "::error::All signing attempts failed"
+          exit 1
+        fi
