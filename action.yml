@@ -1,6 +1,9 @@
 name: 'Windows Authenticode Sign'
 description: 'Sign Windows executables and installers with Authenticode using osslsigncode. Works on Linux CI runners (cross-signing).'
 author: 'Daniel Morante'
+branding:
+  icon: 'shield'
+  color: 'blue'
 
 inputs:
   pfx_base64:
