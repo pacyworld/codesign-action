@@ -11,9 +11,9 @@ with Authenticode using `osslsigncode`. Works on Linux CI runners (cross-signing
   with:
     pfx_base64: ${{ secrets.CODESIGN_PFX_BASE64 }}
     pfx_password: ${{ secrets.CODESIGN_PFX_PASSWORD }}
-    files: "build/bin/*.exe zetacoin-*-win64-setup.exe"
-    name: "Zetacoin Core"
-    url: "https://www.getzetacoin.com"
+    files: "build/bin/*.exe myapp-*-win64-setup.exe"
+    name: "My Application"
+    url: "https://www.pacyworld.com"
 ```
 
 ## Inputs
