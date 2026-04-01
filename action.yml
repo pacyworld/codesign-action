@@ -13,11 +13,11 @@ inputs:
     description: 'Space-separated glob patterns of files to sign (e.g. "build/bin/*.exe installer/*.exe")'
     required: true
   name:
-    description: 'Program name embedded in the signature (e.g. "Zetacoin Core")'
+    description: 'Program name embedded in the signature (e.g. "My Application")'
     required: false
     default: ''
   url:
-    description: 'URL embedded in the signature (e.g. "https://www.getzetacoin.com")'
+    description: 'URL embedded in the signature (e.g. "https://www.pacyworld.com")'
     required: false
     default: ''
   timestamp_url:
